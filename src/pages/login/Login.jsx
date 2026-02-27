@@ -7,7 +7,7 @@ import { Eye, EyeOff } from 'lucide-react'; // Icons for toggle
 
 const Login = () => {
     const [credentials, setCredentials] = useState({
-        email: '',
+        identifier: '', // Can be email or phone number
         password: ''
     });
     const [loading, setLoading] = useState(false);
@@ -18,6 +18,7 @@ const Login = () => {
     const [resetLoading, setResetLoading] = useState(false);
     const [resetSuccess, setResetSuccess] = useState('');
     const [resetError, setResetError] = useState('');
+    const [identifierType, setIdentifierType] = useState('email'); // 'email' or 'phone'
 
     const { login, isAuthenticated } = useAuth();
     const navigate = useNavigate();
@@ -31,12 +32,34 @@ const Login = () => {
         }
     }, [isAuthenticated, navigate, from]);
 
+    // Detect if input is email or phone number
+    const detectIdentifierType = (value) => {
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const phonePattern = /^[\+]?[\d\s\-\(\)]+$/;
+        
+        if (emailPattern.test(value)) {
+            return 'email';
+        } else if (phonePattern.test(value.replace(/\s/g, ''))) {
+            return 'phone';
+        }
+        return 'unknown';
+    };
+
     const handleChange = (e) => {
         const { name, value } = e.target;
         setCredentials(prev => ({
             ...prev,
             [name]: value
         }));
+        
+        // Detect identifier type as user types
+        if (name === 'identifier') {
+            const type = detectIdentifierType(value);
+            if (type !== 'unknown') {
+                setIdentifierType(type);
+            }
+        }
+        
         setError(''); // Clear error
     };
 
@@ -47,14 +70,14 @@ const Login = () => {
 
         try {
             const user = await login({
-                email: credentials.email,
+                identifier: credentials.identifier,
                 password: credentials.password
             });
             
             navigate(from === '/' ? '/' : from, { replace: true });
         } catch (error) {
             console.error('Authentication error:', error);
-            setError(error.message || 'Invalid email or password. Please check your credentials.');
+            setError(error.message || `Invalid ${identifierType === 'phone' ? 'phone number' : 'email'} or password. Please check your credentials.`);
         } finally {
             setLoading(false);
         }
@@ -129,18 +152,30 @@ const Login = () => {
                     )}
 
                     <div className="form_group">
-                        <label htmlFor="email" className='bodyMediumText4'>Email Address</label>
+                        <label htmlFor="identifier" className='bodyMediumText4'>
+                            {identifierType === 'phone' ? 'Phone Number' : 'Email Address'}
+                        </label>
                         <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            value={credentials.email}
+                            type={identifierType === 'phone' ? 'tel' : 'email'}
+                            id="identifier"
+                            name="identifier"
+                            value={credentials.identifier}
                             onChange={handleChange}
-                            placeholder="Enter your admin or employee email address"
+                            placeholder="Enter your email address or phone number (+1234567890)"
                             required
                             disabled={loading}
                             className='bodyRegularText5'
                         />
+                        {credentials.identifier && (
+                            <small style={{ 
+                                color: identifierType === 'phone' ? '#3b82f6' : '#10b981',
+                                fontSize: '0.75rem',
+                                marginTop: '0.25rem',
+                                display: 'block'
+                            }}>
+                                {identifierType === 'phone' ? '📱 Phone number detected' : '✉️ Email detected'}
+                            </small>
+                        )}
                     </div>
 
                     <div className="form_group">

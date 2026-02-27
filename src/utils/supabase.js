@@ -41,23 +41,33 @@ export const authApi = {
         return supabase.auth.onAuthStateChange(callback);
     },
 
-    // Employee login using email and password from employees table
-    async signInEmployee(email, password) {
-        const { data, error } = await supabase
+    // Employee login using email or phone and password from employees table
+    async signInEmployee(identifier, password, isPhone = false) {
+        console.log(`🔐 Employee login attempt via ${isPhone ? 'phone' : 'email'}:`, identifier);
+        
+        let query = supabase
             .from('employees')
             .select('*')
-            .eq('email', email)
-            .eq('password_hash', password) // In production, compare with hashed password
-            .single();
+            .eq('password_hash', password);
+        
+        // Check by email or phone
+        if (isPhone) {
+            query = query.eq('phone', identifier);
+        } else {
+            query = query.eq('email', identifier);
+        }
+        
+        const { data, error } = await query.single();
         
         if (error || !data) {
-            throw new Error('Invalid email or password');
+            throw new Error(`Invalid ${isPhone ? 'phone number' : 'email'} or password`);
         }
         
         // Return employee data in user format
         return {
             id: data.id,
             email: data.email,
+            phone: data.phone,
             name: data.name,
             role: data.role || 'employee',
             employee_id: data.employee_id,
@@ -66,33 +76,54 @@ export const authApi = {
         };
     },
 
-    // Admin login using email and password from admins table
-    async signInAdmin(email, password) {
-        // console.log('🔐 Admin login attempt for:', email);
+    // Admin login using email or phone and password from admins table
+    async signInAdmin(identifier, password, isPhone = false) {
+        console.log(`🔐 Admin login attempt via ${isPhone ? 'phone' : 'email'}:`, identifier);
         
-        const { data, error } = await supabase
+        let query = supabase
             .from('admins')
             .select('*')
-            .eq('email', email)
-            .eq('password', password) // In production, use proper password hashing
-            .single();
+            .eq('password', password);
+        
+        // Check by email or phone
+        if (isPhone) {
+            query = query.eq('phone', identifier);
+        } else {
+            query = query.eq('email', identifier);
+        }
+        
+        const { data, error } = await query.single();
         
         if (error || !data) {
             console.error('❌ Admin login failed:', error?.message);
-            throw new Error('Invalid admin email or password');
+            throw new Error(`Invalid admin ${isPhone ? 'phone number' : 'email'} or password`);
         }
-        
-        // console.log('✅ Admin login successful:', data.name);
         
         // Return admin data in user format
         return {
             id: data.id,
             email: data.email,
+            phone: data.phone,
             name: data.name,
             role: data.role || 'admin',
             isAdmin: true,
             loginType: 'admin'
         };
+    },
+
+    // Helper function to detect if identifier is phone or email
+    detectIdentifierType(identifier) {
+        // Phone number pattern: starts with + or digits, contains only digits, spaces, +, -, (, )
+        const phonePattern = /^[\+]?[\d\s\-\(\)]+$/;
+        // Email pattern: contains @ and domain
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        
+        if (emailPattern.test(identifier)) {
+            return 'email';
+        } else if (phonePattern.test(identifier.replace(/\s/g, ''))) {
+            return 'phone';
+        }
+        return 'unknown';
     },
 
     // Change password for employee

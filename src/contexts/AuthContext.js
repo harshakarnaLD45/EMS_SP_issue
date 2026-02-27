@@ -133,20 +133,27 @@ export function AuthProvider({ children }) {
     }, []);
 
     const login = async (userData) => {
-        //console.log('🔑 Login attempt:', userData);
+        console.log('🔑 Login attempt:', userData.identifier || userData.email);
+        
+        // Detect if using email or phone
+        const identifier = userData.identifier || userData.email;
+        const identifierType = authApi.detectIdentifierType(identifier);
+        const isPhone = identifierType === 'phone';
+        
+        console.log(`📱 Identifier type detected: ${identifierType}`);
         
         if (userData.isDemo) {
             // Demo user login (existing functionality)
-            //console.log('🎭 Demo user login');
+            console.log('🎭 Demo user login');
             setUser(userData);
             localStorage.setItem('user', JSON.stringify(userData));
             return userData;
         } else if (userData.isEmployeeOnly) {
             // Employee-only authentication - no fallbacks
             try {
-                //console.log('🔐 Employee-only authentication attempt');
-                const employeeUser = await authApi.signInEmployee(userData.email, userData.password);
-                //console.log('✅ Employee login successful:', employeeUser);
+                console.log(`🔐 Employee-only authentication attempt via ${isPhone ? 'phone' : 'email'}`);
+                const employeeUser = await authApi.signInEmployee(identifier, userData.password, isPhone);
+                console.log('✅ Employee login successful:', employeeUser);
                 
                 setUser(employeeUser);
                 localStorage.setItem('user', JSON.stringify(employeeUser));
@@ -154,30 +161,40 @@ export function AuthProvider({ children }) {
                 
             } catch (employeeError) {
                 console.error('❌ Employee authentication failed:', employeeError.message);
-                throw new Error('Invalid employee email or password. Please check your credentials.');
+                throw new Error(`Invalid employee ${isPhone ? 'phone number' : 'email'} or password. Please check your credentials.`);
             }
         } else {
             // NEW PRIORITY: Try admin login first, then employee login
             try {
-                const adminUser = await authApi.signInAdmin(userData.email, userData.password);
+                console.log(`🔐 Attempting admin login via ${isPhone ? 'phone' : 'email'}`);
+                const adminUser = await authApi.signInAdmin(identifier, userData.password, isPhone);
+                console.log('✅ Admin login successful:', adminUser);
                
                 setUser(adminUser);
                 localStorage.setItem('user', JSON.stringify(adminUser));
                 return adminUser;
                 
             } catch (adminError) {
+                console.log(`⚠️ Admin login failed, trying employee login via ${isPhone ? 'phone' : 'email'}`);
                 
                 try {
-                    const employeeUser = await authApi.signInEmployee(userData.email, userData.password);
+                    const employeeUser = await authApi.signInEmployee(identifier, userData.password, isPhone);
+                    console.log('✅ Employee login successful:', employeeUser);
                   
                     setUser(employeeUser);
                     localStorage.setItem('user', JSON.stringify(employeeUser));
                     return employeeUser;
                     
                 } catch (employeeError) {
+                    console.log('⚠️ Employee login failed, trying Supabase auth');
                   
                     try {
-                        const { user: authUser } = await authApi.signIn(userData.email, userData.password);
+                        // Only try Supabase auth if identifier is email (not phone)
+                        if (isPhone) {
+                            throw new Error('Phone login not supported for Supabase Auth');
+                        }
+                        
+                        const { user: authUser } = await authApi.signIn(identifier, userData.password);
                         
                         const tempUserData = {
                             id: authUser.id,
@@ -192,7 +209,7 @@ export function AuthProvider({ children }) {
                         return authUser;
                     } catch (supabaseError) {
                         console.error('❌ All login methods failed');
-                        throw new Error('Invalid email or password');
+                        throw new Error(`Invalid ${isPhone ? 'phone number' : 'email'} or password`);
                     }
                 }
             }
