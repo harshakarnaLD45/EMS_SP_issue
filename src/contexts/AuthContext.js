@@ -159,46 +159,36 @@ export function AuthProvider({ children }) {
         } else {
             // NEW PRIORITY: Try admin login first, then employee login
             try {
-                //console.log('🔐 Attempting admin login first');
                 const adminUser = await authApi.signInAdmin(userData.email, userData.password);
-                //console.log('✅ Admin login successful:', adminUser);
-                
+               
                 setUser(adminUser);
                 localStorage.setItem('user', JSON.stringify(adminUser));
                 return adminUser;
                 
             } catch (adminError) {
-                //console.log('⚠️ Admin login failed, trying employee login:', adminError.message);
                 
                 try {
-                    //console.log('🔐 Attempting employee login');
                     const employeeUser = await authApi.signInEmployee(userData.email, userData.password);
-                    //console.log('✅ Employee login successful:', employeeUser);
-                    
+                  
                     setUser(employeeUser);
                     localStorage.setItem('user', JSON.stringify(employeeUser));
                     return employeeUser;
                     
                 } catch (employeeError) {
-                    //console.log('⚠️ Employee login failed, trying Supabase auth:', employeeError.message);
-                    
+                  
                     try {
-                        // Final fallback to Supabase authentication
-                        //console.log('🔐 Supabase authentication attempt');
                         const { user: authUser } = await authApi.signIn(userData.email, userData.password);
-                        //console.log('✅ Supabase auth successful:', authUser);
                         
-                        // Immediately set user data to prevent logout on refresh
                         const tempUserData = {
                             id: authUser.id,
                             email: authUser.email,
                             name: authUser.user_metadata?.name || 'User',
-                            role: 'admin' // Supabase users are typically admins
+                            role: 'admin' 
                         };
                         setUser(tempUserData);
                         localStorage.setItem('user', JSON.stringify(tempUserData));
                         
-                        // User state will be updated via the auth state change listener
+                       
                         return authUser;
                     } catch (supabaseError) {
                         console.error('❌ All login methods failed');
@@ -225,19 +215,16 @@ export function AuthProvider({ children }) {
 
     const isAuthenticated = () => {
         const authenticated = user !== null;
-        //console.log('🔍 isAuthenticated check:', { user: user, authenticated: authenticated });
         return authenticated;
     };
 
     const isAdmin = () => {
         const result = user && (user.role === 'admin' || user.role === 'super_admin' || user.isAdmin === true || user.loginType === 'admin');
-        //console.log('🔍 isAdmin check:', { user: user, role: user?.role, isAdmin: user?.isAdmin, loginType: user?.loginType, result: result });
         return result;
     };
 
     const isEmployee = () => {
         const result = user && user.role === 'employee';
-        //console.log('🔍 isEmployee check:', { user: user, role: user?.role, result: result });
         return result;
     };
 
